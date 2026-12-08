@@ -219,13 +219,13 @@
               <tr
                 class="border-b border-binance-border text-[11px] font-semibold uppercase tracking-wider text-binance-muted bg-binance-bg/50">
                 <th scope="col" class="py-3.5 px-3" data-sort-header="asset">
-                  <div class="flex flex-col items-start gap-1">
-                    <button type="button" onclick="setSort('asset')" class="hover:text-white whitespace-nowrap">Ativo /
-                      Par <span aria-hidden="true" data-sort-indicator="asset">↕</span></button>
-                    <button type="button" data-sort-header="attractiveness" onclick="setSort('attractiveness')"
-                      class="hover:text-white whitespace-nowrap">Atratividade <span aria-hidden="true"
-                        data-sort-indicator="attractiveness">↕</span></button>
-                  </div>
+                  <button type="button" onclick="setSort('asset')" class="hover:text-white whitespace-nowrap">Ativo /
+                    Par <span aria-hidden="true" data-sort-indicator="asset">↕</span></button>
+                </th>
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="attractiveness">
+                  <button type="button" onclick="setSort('attractiveness')" class="hover:text-white whitespace-nowrap">
+                    Atratividade <span aria-hidden="true" data-sort-indicator="attractiveness">↕</span>
+                  </button>
                 </th>
                 <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="price"><button type="button"
                     onclick="setSort('price')" class="hover:text-white whitespace-nowrap">Preço Atual <span
@@ -240,7 +240,7 @@
                     onclick="setSort('low')" class="hover:text-white whitespace-nowrap">Mínima 24h <span
                       aria-hidden="true" data-sort-indicator="low">↕</span></button></th>
                 <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="position"><button type="button"
-                    onclick="setSort('position')" class="hover:text-white whitespace-nowrap">Posição no Range 24h <span
+                    onclick="setSort('position')" class="hover:text-white whitespace-nowrap">Posição 24h <span
                       aria-hidden="true" data-sort-indicator="position">↕</span></button></th>
                 <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="amplitude"><button type="button"
                     onclick="setSort('amplitude')" class="hover:text-white whitespace-nowrap">Amplitude 24h <span
@@ -606,10 +606,10 @@
       if (btcFilter === 'red' || btcFilter === 'unavailable' ||
         (Number.isFinite(rsi) && rsi < 30) ||
         (Number.isFinite(hourlyChange) && hourlyChange <= -1.5)) {
-        return ['Aguardar Confirmação', 'signal-wait'];
+        return ['Aguardar', 'signal-wait'];
       }
       if ((Number.isFinite(position) && position >= 75) || (Number.isFinite(rsi) && rsi >= 70)) {
-        return ['Esticado / Evitar', 'signal-avoid'];
+        return ['Evitar', 'signal-avoid'];
       }
       if (!Number.isFinite(position) || !Number.isFinite(rsi) || !candles?.['15m'] || !candles?.['1h']) {
         return ['Dados insuficientes', ''];
@@ -617,12 +617,12 @@
       const positive = candles['15m'].current.close > candles['15m'].current.open ||
         candles['1h'].current.close > candles['1h'].current.open;
       if (btcFilter === 'green' && position <= 25 && rsi >= 30 && rsi <= 48 && positive) {
-        return ['Gatilho / Reteste Favorável', 'signal-strong'];
+        return ['Favorável', 'signal-strong'];
       }
       if (position <= 35 && rsi >= 30 && rsi <= 60 && (btcFilter === 'yellow' || !positive)) {
-        return ['Base em Observação', 'signal-base'];
+        return ['Observação', 'signal-base'];
       }
-      return ['Aguardar Confirmação', 'signal-wait'];
+      return ['Aguardar', 'signal-wait'];
     }
 
     function formatCandle(candle) {
@@ -796,6 +796,7 @@
         if (!data) return `
           <tr>
             <td class="py-4 px-3 font-semibold text-white">${coin.ticker} <span class="text-binance-muted font-normal">/${coin.quote}</span></td>
+            <td class="py-4 px-3 text-right text-binance-muted">Aguardando dados</td>
             <td colspan="9" class="py-4 px-3 text-right text-binance-muted">Aguardando cotação</td>
           </tr>
         `;
@@ -827,9 +828,9 @@
                   <span class="text-[11px] font-normal text-binance-muted">/${coin.quote}</span>
                 </div>
                 <div class="text-xs text-binance-muted">${coin.name}</div>
-                <span class="sr-only">${signalText}</span>
               </div>
             </td>
+            <td class="py-4 px-3 text-right text-xs font-semibold text-white whitespace-nowrap">${signalText}</td>
             <td class="py-4 px-3 text-right font-mono font-bold text-white">
               ${lastPriceFormatted}
               ${coin.isUsdtBrl ? '<div class="text-[10px] font-sans font-normal text-binance-muted">≈ $1.00 USD</div>' : ''}
