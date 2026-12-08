@@ -6,7 +6,7 @@ Painel para desktop que acompanha cotações e indicadores de pares da Binance e
 
 Abra o arquivo HTML diretamente em um navegador de desktop com JavaScript e acesso à internet. Não é necessário instalar dependências nem configurar uma chave de API. A página consulta a Binance e carrega o Tailwind CSS e as fontes do Google pela internet.
 
-- A tabela inicia ordenada pelo volume de 24 horas, em ordem decrescente. Clique nos cabeçalhos para alterar a ordenação.
+- A tabela inicia ordenada pelo volume de 24 horas, em ordem decrescente. Clique nos cabeçalhos para alterar a ordenação. **Atratividade** começa pela ordem verde forte, azul, amarelo, vermelho e sem classificação; outro clique inverte essa ordem. Em caso de empate, prioriza a menor posição no range de 24h; posições indisponíveis ficam por último no empate e pares sem cotação ficam no final.
 - As cotações são consultadas 10 segundos após o término da consulta anterior. As velas e o RSI são reutilizados até o primeiro ciclo após 30 segundos. Use **Pausar** / **Retomar** para controlar as consultas ou **Atualizar** para forçar cotações, velas e RSI, inclusive quando estiver pausada. Se uma consulta estiver em andamento, a atualização manual ocorre em seguida.
 - A data e a hora exibidas usam o horário local do computador.
 - Para capturar o cabeçalho e a tabela juntos no Firefox, selecione a área do painel com a ferramenta de captura de tela.

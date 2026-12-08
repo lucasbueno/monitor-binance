@@ -163,8 +163,7 @@
             <!-- Botão Atualizar Agora -->
             <button id="manual-refresh-btn" onclick="manualRefresh()"
               class="px-3.5 py-1.5 rounded-lg bg-binance-yellow hover:bg-binance-yellowHover text-black font-semibold text-xs transition-all flex items-center gap-1.5 active:scale-95">
-              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5"
-                viewBox="0 0 24 24">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round"
                   d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
               </svg>
@@ -219,9 +218,15 @@
             <thead>
               <tr
                 class="border-b border-binance-border text-[11px] font-semibold uppercase tracking-wider text-binance-muted bg-binance-bg/50">
-                <th scope="col" class="py-3.5 px-3" data-sort-header="asset"><button type="button"
-                    onclick="setSort('asset')" class="hover:text-white whitespace-nowrap">Ativo / Par <span
-                      aria-hidden="true" data-sort-indicator="asset">↕</span></button></th>
+                <th scope="col" class="py-3.5 px-3" data-sort-header="asset">
+                  <div class="flex flex-col items-start gap-1">
+                    <button type="button" onclick="setSort('asset')" class="hover:text-white whitespace-nowrap">Ativo /
+                      Par <span aria-hidden="true" data-sort-indicator="asset">↕</span></button>
+                    <button type="button" data-sort-header="attractiveness" onclick="setSort('attractiveness')"
+                      class="hover:text-white whitespace-nowrap">Atratividade <span aria-hidden="true"
+                        data-sort-indicator="attractiveness">↕</span></button>
+                  </div>
+                </th>
                 <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="price"><button type="button"
                     onclick="setSort('price')" class="hover:text-white whitespace-nowrap">Preço Atual <span
                       aria-hidden="true" data-sort-indicator="price">↕</span></button></th>
@@ -258,7 +263,8 @@
       </section>
 
       <div class="mt-4 text-xs text-binance-muted space-y-1">
-        <p>Velas: atual / anterior; ↟ indica pavio inferior maior que 1,5× o corpo. RSI (1h): 14 períodos, vela atual. Velas e RSI são atualizados após 30s ou manualmente.
+        <p>Velas: atual / anterior; ↟ indica pavio inferior maior que 1,5× o corpo. RSI (1h): 14 períodos, vela atual.
+          Velas e RSI são atualizados após 30s ou manualmente.
         </p>
         <p>Cores das linhas:
           <span class="legend-swatch signal-strong" aria-hidden="true"></span> verde forte: gatilho / reteste favorável;
@@ -629,9 +635,14 @@
 
     function getSortedCoins() {
       const fields = { price: 'lastPrice', change: 'priceChangePercent', high: 'highPrice', low: 'lowPrice' };
+      const weights = { 'signal-strong': 3, 'signal-base': 2, 'signal-wait': 1, 'signal-avoid': 0 };
+      const btcFilter = state.sortKey === 'attractiveness' ? getBtcFilter() : null;
       const valueFor = coin => {
         if (state.sortKey === 'asset') return coin.ticker;
         const data = state.marketData[coin.symbol];
+        if (state.sortKey === 'attractiveness') {
+          return data ? (weights[getTradeSignal(coin, data, btcFilter)[1]] ?? -1) : -1;
+        }
         if (!data) return null;
         let value;
         if (state.sortKey === 'volume') value = getVolumeUsd(coin, data);
@@ -642,11 +653,25 @@
       };
 
       return [...COINS_CONFIG].sort((a, b) => {
+        if (state.sortKey === 'attractiveness') {
+          const aMissing = !state.marketData[a.symbol];
+          const bMissing = !state.marketData[b.symbol];
+          if (aMissing !== bMissing) return aMissing ? 1 : -1;
+        }
         const aValue = valueFor(a);
         const bValue = valueFor(b);
         if (aValue === null) return bValue === null ? 0 : 1;
         if (bValue === null) return -1;
         const comparison = state.sortKey === 'asset' ? aValue.localeCompare(bValue, 'pt-BR') : aValue - bValue;
+        if (state.sortKey === 'attractiveness' && comparison === 0) {
+          const aData = state.marketData[a.symbol];
+          const bData = state.marketData[b.symbol];
+          const aPosition = aData ? getRangeMetrics(aData).position : null;
+          const bPosition = bData ? getRangeMetrics(bData).position : null;
+          if (!Number.isFinite(aPosition)) return Number.isFinite(bPosition) ? 1 : 0;
+          if (!Number.isFinite(bPosition)) return -1;
+          return aPosition - bPosition;
+        }
         return state.sortDirection === 'asc' ? comparison : -comparison;
       });
     }
@@ -659,11 +684,12 @@
         state.sortDirection = key === 'asset' ? 'asc' : 'desc';
       }
 
-      document.querySelectorAll('[data-sort-header]').forEach(header => {
-        const active = header.dataset.sortHeader === state.sortKey;
-        if (active) header.setAttribute('aria-sort', state.sortDirection === 'asc' ? 'ascending' : 'descending');
-        else header.removeAttribute('aria-sort');
-        header.querySelector('[data-sort-indicator]').textContent = active ? (state.sortDirection === 'asc' ? '↑' : '↓') : '↕';
+      document.querySelectorAll('th[aria-sort]').forEach(header => header.removeAttribute('aria-sort'));
+      document.querySelector(`[data-sort-header="${state.sortKey}"]`).closest('th')
+        .setAttribute('aria-sort', state.sortDirection === 'asc' ? 'ascending' : 'descending');
+      document.querySelectorAll('[data-sort-indicator]').forEach(indicator => {
+        const active = indicator.dataset.sortIndicator === state.sortKey;
+        indicator.textContent = active ? (state.sortDirection === 'asc' ? '↑' : '↓') : '↕';
       });
       renderTable();
     }
