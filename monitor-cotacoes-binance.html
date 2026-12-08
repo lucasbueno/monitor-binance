@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="pt-BR" class="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Monitor Cripto Binance — Tempo Real</title>
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter e JetBrains Mono para números tabulares -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            binance: {
+              bg: '#0B0E11',
+              card: '#181A20',
+              cardHover: '#1E2329',
+              border: '#2B3139',
+              yellow: '#FCD535',
+              yellowHover: '#F0B90B',
+              green: '#0ECB81',
+              greenBg: 'rgba(14, 203, 129, 0.12)',
+              red: '#F6465D',
+              redBg: 'rgba(246, 70, 93, 0.12)',
+              text: '#EAECEF',
+              muted: '#848E9C'
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    body {
+      background-color: #0B0E11;
+      color: #EAECEF;
+      font-family: 'Inter', sans-serif;
+    }
+
+    /* Números tabulares evitam deslocamento horizontal na atualização */
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    #table-container th,
+    #table-container td {
+      padding-left: 0.5rem;
+      padding-right: 0.5rem;
+    }
+
+    #table-body tr.signal-strong,
+    .legend-swatch.signal-strong {
+      background-color: #164c38;
+    }
+
+    #table-body tr.signal-base,
+    .legend-swatch.signal-base {
+      background-color: #243d57;
+    }
+
+    #table-body tr.signal-wait,
+    .legend-swatch.signal-wait {
+      background-color: #49401f;
+    }
+
+    #table-body tr.signal-avoid,
+    .legend-swatch.signal-avoid {
+      background-color: #4c292f;
+    }
+
+    .legend-swatch {
+      display: inline-block;
+      width: 0.75rem;
+      height: 0.75rem;
+      border: 1px solid #848E9C;
+      border-radius: 2px;
+      vertical-align: middle;
+    }
+
+    /* Scrollbar discreta */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #0B0E11;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #2B3139;
+      border-radius: 9999px;
+    }
+
+    ::-webkit-scrollbar-thumb:hover {
+      background: #474D57;
+    }
+  </style>
+</head>
+
+<body class="min-h-screen flex flex-col selection:bg-binance-yellow selection:text-black">
+
+  <div id="captura-painel" class="p-3">
+    <!-- Cabeçalho Principal -->
+    <header class="border-b border-binance-border bg-binance-card/80 backdrop-blur-md sticky top-0 z-40">
+      <div class="px-8 py-4">
+        <div class="flex items-center justify-between gap-4">
+
+          <!-- Logo e Título -->
+          <div class="flex items-center gap-3">
+            <div
+              class="w-10 h-10 rounded-xl bg-binance-yellow/10 border border-binance-yellow/30 flex items-center justify-center shrink-0">
+              <!-- Ícone SVG estilizado -->
+              <svg class="w-6 h-6 text-binance-yellow" viewBox="0 0 24 24" fill="currentColor">
+                <path
+                  d="M12 2L7.5 6.5L9.2 8.2L12 5.4L14.8 8.2L16.5 6.5L12 2ZM4.5 9.5L2.8 11.2L4.5 12.9L6.2 11.2L4.5 9.5ZM12 8.6L8.6 12L12 15.4L15.4 12L12 8.6ZM19.5 9.5L17.8 11.2L19.5 12.9L21.2 11.2L19.5 9.5ZM12 18.6L9.2 15.8L7.5 17.5L12 22L16.5 17.5L14.8 15.8L12 18.6Z" />
+              </svg>
+            </div>
+            <div>
+              <div class="flex items-center gap-2.5">
+                <h1 class="text-xl font-bold tracking-tight text-white">Monitor Binance Spot</h1>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controles de atualização -->
+          <div class="flex items-center justify-end gap-3">
+
+            <!-- Última atualização -->
+            <div class="flex flex-col items-end px-2 text-xs tabular-nums">
+              <span id="last-updated-date">--/--/----</span>
+              <span id="last-updated">--h--min--s</span>
+            </div>
+
+            <!-- Botão Pausar / Retomar Auto-Refresh -->
+            <button id="toggle-auto-btn" onclick="toggleAutoRefresh()"
+              class="px-3 py-1.5 rounded-lg bg-binance-bg hover:bg-binance-cardHover border border-binance-border text-xs font-medium text-binance-text transition-colors flex items-center gap-1.5">
+              <svg id="pause-icon" class="w-3.5 h-3.5 text-binance-yellow" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+              </svg>
+              <svg id="play-icon" class="w-3.5 h-3.5 text-binance-green hidden" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <span id="toggle-auto-text">Pausar</span>
+            </button>
+
+            <!-- Botão Atualizar Agora -->
+            <button id="manual-refresh-btn" onclick="manualRefresh()"
+              class="px-3.5 py-1.5 rounded-lg bg-binance-yellow hover:bg-binance-yellowHover text-black font-semibold text-xs transition-all flex items-center gap-1.5 active:scale-95">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5"
+                viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round"
+                  d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+              </svg>
+              <span>Atualizar</span>
+            </button>
+
+          </div>
+        </div>
+
+      </div>
+    </header>
+
+    <!-- Conteúdo Principal -->
+    <main class="max-w-7xl w-full mx-auto px-8 py-6">
+
+      <!-- Banner de Alerta de Erro (Oculto por padrão) -->
+      <div id="error-banner"
+        class="hidden mb-6 p-4 rounded-xl bg-binance-redBg border border-binance-red/40 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <svg class="w-5 h-5 text-binance-red shrink-0" fill="none" stroke="currentColor" stroke-width="2"
+            viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+          <div>
+            <h3 class="text-sm font-semibold text-white">Falha ao consultar a API da Binance</h3>
+            <p id="error-message" class="text-xs text-binance-text/80 mt-0.5">Verifique sua conexão com a internet ou
+              tente novamente em instantes.</p>
+          </div>
+        </div>
+        <button onclick="manualRefresh()"
+          class="px-3 py-1.5 rounded-lg bg-binance-red text-white text-xs font-semibold hover:opacity-90 shrink-0">
+          Tentar novamente
+        </button>
+      </div>
+
+      <div id="candle-error-banner" role="alert"
+        class="hidden mb-6 p-4 rounded-xl bg-binance-redBg border border-binance-red/40 text-sm text-binance-text">
+      </div>
+
+      <section id="btc-filter" aria-label="Filtro BTC" aria-live="polite"
+        class="mb-4 px-4 py-3 rounded-xl bg-binance-card border border-binance-border text-sm">
+        <span class="font-semibold text-white">Filtro BTC:</span>
+        <span id="btc-filter-status" class="text-binance-muted">Aguardando dados</span>
+      </section>
+
+      <!-- Visualização em Tabela -->
+      <section id="table-container" class="bg-binance-card border border-binance-border rounded-xl overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr
+                class="border-b border-binance-border text-[11px] font-semibold uppercase tracking-wider text-binance-muted bg-binance-bg/50">
+                <th scope="col" class="py-3.5 px-3" data-sort-header="asset"><button type="button"
+                    onclick="setSort('asset')" class="hover:text-white whitespace-nowrap">Ativo / Par <span
+                      aria-hidden="true" data-sort-indicator="asset">↕</span></button></th>
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="price"><button type="button"
+                    onclick="setSort('price')" class="hover:text-white whitespace-nowrap">Preço Atual <span
+                      aria-hidden="true" data-sort-indicator="price">↕</span></button></th>
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="change"><button type="button"
+                    onclick="setSort('change')" class="hover:text-white whitespace-nowrap">Variação 24h <span
+                      aria-hidden="true" data-sort-indicator="change">↕</span></button></th>
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="high"><button type="button"
+                    onclick="setSort('high')" class="hover:text-white whitespace-nowrap">Máxima 24h <span
+                      aria-hidden="true" data-sort-indicator="high">↕</span></button></th>
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="low"><button type="button"
+                    onclick="setSort('low')" class="hover:text-white whitespace-nowrap">Mínima 24h <span
+                      aria-hidden="true" data-sort-indicator="low">↕</span></button></th>
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="position"><button type="button"
+                    onclick="setSort('position')" class="hover:text-white whitespace-nowrap">Posição no Range 24h <span
+                      aria-hidden="true" data-sort-indicator="position">↕</span></button></th>
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="amplitude"><button type="button"
+                    onclick="setSort('amplitude')" class="hover:text-white whitespace-nowrap">Amplitude 24h <span
+                      aria-hidden="true" data-sort-indicator="amplitude">↕</span></button></th>
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="rsi"><button type="button"
+                    onclick="setSort('rsi')" class="hover:text-white whitespace-nowrap">RSI (1h) <span
+                      aria-hidden="true" data-sort-indicator="rsi">↕</span></button></th>
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="volume" aria-sort="descending"><button
+                    type="button" onclick="setSort('volume')" class="hover:text-white whitespace-nowrap">Volume 24h
+                    (USD)
+                    <span aria-hidden="true" data-sort-indicator="volume">↓</span></button></th>
+                <th scope="col" class="py-3.5 px-3 text-right whitespace-nowrap">Vela 15m / 1h</th>
+              </tr>
+            </thead>
+            <tbody id="table-body" class="divide-y divide-binance-border/60 text-sm tabular-nums">
+              <!-- Linhas geradas dinamicamente -->
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <div class="mt-4 text-xs text-binance-muted space-y-1">
+        <p>Velas: atual / anterior; ↟ indica pavio inferior maior que 1,5× o corpo. RSI (1h): 14 períodos, vela atual. Velas e RSI são atualizados após 30s ou manualmente.
+        </p>
+        <p>Cores das linhas:
+          <span class="legend-swatch signal-strong" aria-hidden="true"></span> verde forte: gatilho / reteste favorável;
+          <span class="legend-swatch signal-base" aria-hidden="true"></span> azul: base em observação;
+          <span class="legend-swatch signal-wait" aria-hidden="true"></span> amarelo: aguardar confirmação;
+          <span class="legend-swatch signal-avoid" aria-hidden="true"></span> vermelho: esticado / evitar.
+          Sem cor: câmbio ou dados insuficientes.
+        </p>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Rodapé Informativo -->
+  <footer class="border-t border-binance-border/70 py-4 mt-auto">
+    <div class="max-w-7xl mx-auto px-8 flex items-center justify-between gap-2 text-xs text-binance-muted">
+      <p>Dados fornecidos diretamente pelo endpoint público <code
+          class="text-binance-text bg-binance-card px-1.5 py-0.5 rounded">/api/v3/ticker/24hr</code> e <code
+          class="text-binance-text bg-binance-card px-1.5 py-0.5 rounded">/api/v3/klines</code> da Binance.</p>
+    </div>
+  </footer>
+
+  <script>
+    /**
+     * Configuração das moedas monitoradas.
+     * Como BTC, ETH, BNB, SOL, ZEC e LINK são cotados contra USDT na Binance,
+     * para o próprio USDT consultamos o par USDTBRL (Tether / Real Brasileiro)
+     * e convertemos seu volume em BRL para USD dividindo pela cotação atual do USDTBRL.
+     */
+    const COINS_CONFIG = [
+      {
+        id: 'BTC',
+        symbol: 'BTCUSDT',
+        name: 'Bitcoin',
+        ticker: 'BTC',
+        quote: 'USDT',
+        currencySymbol: '$',
+        decimals: 2
+      },
+      {
+        id: 'ETH',
+        symbol: 'ETHUSDT',
+        name: 'Ethereum',
+        ticker: 'ETH',
+        quote: 'USDT',
+        currencySymbol: '$',
+        decimals: 2
+      },
+      {
+        id: 'BNB',
+        symbol: 'BNBUSDT',
+        name: 'BNB',
+        ticker: 'BNB',
+        quote: 'USDT',
+        currencySymbol: '$',
+        decimals: 2
+      },
+      {
+        id: 'SOL',
+        symbol: 'SOLUSDT',
+        name: 'Solana',
+        ticker: 'SOL',
+        quote: 'USDT',
+        currencySymbol: '$',
+        decimals: 2
+      },
+      {
+        id: 'ZEC',
+        symbol: 'ZECUSDT',
+        name: 'Zcash',
+        ticker: 'ZEC',
+        quote: 'USDT',
+        currencySymbol: '$',
+        decimals: 2
+      },
+      {
+        id: 'LINK',
+        symbol: 'LINKUSDT',
+        name: 'Chainlink',
+        ticker: 'LINK',
+        quote: 'USDT',
+        currencySymbol: '$',
+        decimals: 3
+      },
+      {
+        id: 'USDT',
+        symbol: 'USDTBRL',
+        name: 'Tether USD',
+        ticker: 'USDT',
+        quote: 'BRL',
+        currencySymbol: 'R$ ',
+        decimals: 4,
+        isUsdtBrl: true
+      }
+    ];
+
+    // Configurações de tempo
+    const REFRESH_INTERVAL_MS = 10000; // 10 segundos
+    const CANDLE_REFRESH_INTERVAL_MS = 30000;
+    const RSI_PERIOD = 14;
+    const RSI_CANDLE_LIMIT = 500;
+    const REQUEST_TIMEOUT_MS = 8000;
+
+    // Estado da aplicação
+    let state = {
+      marketData: {},       // Dados atuais indexados por symbol
+      rsiData: {},
+      candleData: {},
+      signalsCurrent: false,
+      isAutoRefresh: true,
+      isFetching: false,
+      timeRemainingMs: REFRESH_INTERVAL_MS,
+      sortKey: 'volume',
+      sortDirection: 'desc'
+    };
+
+    let timerId = null;
+    let refreshDeadline = null;
+    let lastCandleRefresh = null;
+    let manualRefreshPending = false;
+
+    /**
+     * Formata valores monetários com casas decimais adequadas
+     */
+    function formatPrice(value, prefix = '$', decimals = 2) {
+      const num = parseFloat(value);
+      if (!Number.isFinite(num)) return '--';
+      return prefix + num.toLocaleString('pt-BR', {
+        minimumFractionDigits: decimals,
+        maximumFractionDigits: decimals
+      });
+    }
+
+    /**
+     * Formata o volume em dólares de forma legível (ex: US$ 1,42 bi / US$ 450,2 mi)
+     */
+    function formatUsdVolume(volumeUsd) {
+      const num = parseFloat(volumeUsd);
+      if (!Number.isFinite(num)) return '--';
+
+      if (num >= 1_000_000_000) {
+        return 'US$ ' + (num / 1_000_000_000).toLocaleString('pt-BR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }) + ' bi';
+      }
+
+      if (num >= 1_000_000) {
+        return 'US$ ' + (num / 1_000_000).toLocaleString('pt-BR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        }) + ' mi';
+      }
+      if (num >= 1_000) {
+        return 'US$ ' + (num / 1_000).toLocaleString('pt-BR', {
+          minimumFractionDigits: 1,
+          maximumFractionDigits: 1
+        }) + ' mil';
+      }
+      return 'US$ ' + num.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      });
+    }
+
+    function getVolumeUsd(coin, data) {
+      const lastPrice = parseFloat(data.lastPrice);
+      const volume = parseFloat(data.quoteVolume);
+      if (!Number.isFinite(volume) || volume < 0 ||
+        (coin.isUsdtBrl && (!Number.isFinite(lastPrice) || lastPrice <= 0))) return null;
+      const result = coin.isUsdtBrl ? volume / lastPrice : volume;
+      return Number.isFinite(result) ? result : null;
+    }
+
+    function getRangeMetrics(data) {
+      const low = parseFloat(data.lowPrice);
+      const high = parseFloat(data.highPrice);
+      const price = parseFloat(data.lastPrice);
+      if (!Number.isFinite(low) || !Number.isFinite(high) || low < 0 || high < low) {
+        return { position: null, amplitude: null };
+      }
+
+      const range = high - low;
+      return {
+        position: range > 0 && Number.isFinite(price) && price >= 0 ? (price - low) / range * 100 : null,
+        amplitude: low > 0 ? range / low * 100 : null
+      };
+    }
+
+    function formatRangePercent(value) {
+      return Number.isFinite(value)
+        ? value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%'
+        : '--';
+    }
+
+    function calculateRsi(candles) {
+      if (!Array.isArray(candles) || candles.length <= RSI_PERIOD) {
+        throw new Error('Histórico insuficiente para calcular o RSI');
+      }
+
+      const closes = candles.map(candle => {
+        const close = Array.isArray(candle) && typeof candle[4] === 'string' && candle[4].trim()
+          ? Number(candle[4]) : NaN;
+        if (!Number.isFinite(close) || close <= 0) throw new Error('Preço de fechamento inválido');
+        return close;
+      });
+
+      let averageGain = 0;
+      let averageLoss = 0;
+      for (let i = 1; i < closes.length; i++) {
+        const change = closes[i] - closes[i - 1];
+        const gain = Math.max(change, 0);
+        const loss = Math.max(-change, 0);
+        if (i <= RSI_PERIOD) {
+          averageGain += gain / RSI_PERIOD;
+          averageLoss += loss / RSI_PERIOD;
+        } else {
+          averageGain = (averageGain * (RSI_PERIOD - 1) + gain) / RSI_PERIOD;
+          averageLoss = (averageLoss * (RSI_PERIOD - 1) + loss) / RSI_PERIOD;
+        }
+      }
+      if (averageLoss === 0) return averageGain === 0 ? 50 : 100;
+      return 100 - 100 / (1 + averageGain / averageLoss);
+    }
+
+    function readCandle(candle) {
+      if (!Array.isArray(candle)) throw new Error('Vela inválida');
+      const values = candle.slice(1, 5).map(value =>
+        typeof value === 'string' && value.trim() ? Number(value) : NaN
+      );
+      const [open, high, low, close] = values;
+      if (values.length !== 4 || values.some(value => !Number.isFinite(value) || value <= 0) ||
+        low > Math.min(open, close) || high < Math.max(open, close) || high < low) {
+        throw new Error('Valores OHLC inválidos');
+      }
+      const change = (close - open) / open * 100;
+      if (!Number.isFinite(change)) throw new Error('Variação da vela inválida');
+      return {
+        open,
+        close,
+        change,
+        rejection: Math.min(open, close) - low > 1.5 * Math.abs(close - open)
+      };
+    }
+
+    async function fetchJson(url, timeoutMs = REQUEST_TIMEOUT_MS) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const response = await fetch(url, {
+          method: 'GET',
+          headers: { 'Accept': 'application/json' },
+          signal: controller.signal
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+        return await response.json();
+      } catch (error) {
+        if (error.name === 'AbortError') throw new Error('Tempo limite da consulta excedido');
+        throw error;
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+
+    async function fetchCandles(coin, interval) {
+      const limit = interval === '1h' ? RSI_CANDLE_LIMIT : 3;
+      const params = new URLSearchParams({ symbol: coin.symbol, interval, limit: String(limit) });
+      const candles = await fetchJson(`https://api.binance.com/api/v3/klines?${params}`);
+      if (!Array.isArray(candles) || candles.length < 2) throw new Error('Histórico de velas insuficiente');
+      const rsi = interval === '1h' ? calculateRsi(candles) : null;
+      if (interval === '1h' && !Number.isFinite(rsi)) throw new Error('RSI inválido');
+      return {
+        current: readCandle(candles[candles.length - 1]),
+        previous: readCandle(candles[candles.length - 2]),
+        rsi
+      };
+    }
+
+    async function refreshCandles() {
+      const requests = COINS_CONFIG.flatMap(coin => ['15m', '1h'].map(interval => ({ coin, interval })));
+      const results = await Promise.allSettled(requests.map(({ coin, interval }) => fetchCandles(coin, interval)));
+      const failed = [];
+      results.forEach((result, index) => {
+        const { coin, interval } = requests[index];
+        if (!state.candleData[coin.symbol]) state.candleData[coin.symbol] = {};
+        if (result.status === 'fulfilled') {
+          state.candleData[coin.symbol][interval] = result.value;
+          if (interval === '1h') state.rsiData[coin.symbol] = result.value.rsi;
+        } else {
+          delete state.candleData[coin.symbol][interval];
+          if (interval === '1h') delete state.rsiData[coin.symbol];
+          failed.push(`${coin.ticker} ${interval}`);
+          console.error(`Erro ao consultar velas de ${coin.symbol} (${interval}):`, result.reason);
+        }
+      });
+
+      const banner = document.getElementById('candle-error-banner');
+      banner.classList.toggle('hidden', failed.length === 0);
+      banner.textContent = failed.length
+        ? `Não foi possível obter as velas ou calcular o RSI: ${failed.join(', ')}. Tente atualizar novamente.`
+        : '';
+    }
+
+    function getBtcFilter() {
+      if (!state.signalsCurrent) return 'unavailable';
+      const ticker = state.marketData.BTCUSDT;
+      const position = ticker ? getRangeMetrics(ticker).position : null;
+      const rsi = state.rsiData.BTCUSDT;
+      const candle = state.candleData.BTCUSDT?.['1h']?.current;
+
+      if ((Number.isFinite(position) && position >= 85) || (Number.isFinite(rsi) && rsi >= 70) ||
+        (Number.isFinite(position) && position <= 8 && candle && candle.close < candle.open)) return 'red';
+      if (!Number.isFinite(position) || !Number.isFinite(rsi) || !candle) return 'unavailable';
+      if (candle.close > candle.open && position > 15 && rsi >= 35 && rsi <= 68) return 'green';
+      if (position >= 8 && position <= 80 && rsi >= 30) return 'yellow';
+      return 'unavailable';
+    }
+
+    function renderBtcFilter() {
+      const status = getBtcFilter();
+      const labels = {
+        green: ['Favorável', 'text-binance-green'],
+        yellow: ['Cauteloso', 'text-binance-yellow'],
+        red: ['Desfavorável / Pressão Vendedora', 'text-binance-red'],
+        unavailable: ['Indefinido / Aguardar', 'text-binance-muted']
+      };
+      const statusEl = document.getElementById('btc-filter-status');
+      statusEl.textContent = labels[status][0];
+      statusEl.className = `font-semibold ${labels[status][1]}`;
+    }
+
+    function getTradeSignal(coin, data, btcFilter) {
+      if (coin.isUsdtBrl) return ['Câmbio', ''];
+      if (!state.signalsCurrent) return ['Aguardando dados', ''];
+      const position = getRangeMetrics(data).position;
+      const rsi = state.rsiData[coin.symbol];
+      const candles = state.candleData[coin.symbol];
+      const hourlyChange = candles?.['1h']?.current?.change;
+      if (btcFilter === 'red' || btcFilter === 'unavailable' ||
+        (Number.isFinite(rsi) && rsi < 30) ||
+        (Number.isFinite(hourlyChange) && hourlyChange <= -1.5)) {
+        return ['Aguardar Confirmação', 'signal-wait'];
+      }
+      if ((Number.isFinite(position) && position >= 75) || (Number.isFinite(rsi) && rsi >= 70)) {
+        return ['Esticado / Evitar', 'signal-avoid'];
+      }
+      if (!Number.isFinite(position) || !Number.isFinite(rsi) || !candles?.['15m'] || !candles?.['1h']) {
+        return ['Dados insuficientes', ''];
+      }
+      const positive = candles['15m'].current.close > candles['15m'].current.open ||
+        candles['1h'].current.close > candles['1h'].current.open;
+      if (btcFilter === 'green' && position <= 25 && rsi >= 30 && rsi <= 48 && positive) {
+        return ['Gatilho / Reteste Favorável', 'signal-strong'];
+      }
+      if (position <= 35 && rsi >= 30 && rsi <= 60 && (btcFilter === 'yellow' || !positive)) {
+        return ['Base em Observação', 'signal-base'];
+      }
+      return ['Aguardar Confirmação', 'signal-wait'];
+    }
+
+    function formatCandle(candle) {
+      if (!candle) return '<span class="text-binance-muted">--</span>';
+      const color = candle.close > candle.open ? 'text-binance-green' :
+        candle.close < candle.open ? 'text-binance-red' : 'text-binance-muted';
+      const rejection = candle.rejection ? '<span title="Pavio inferior maior que 1,5× o corpo"> ↟</span>' : '';
+      return `<span class="${color}">${formatPercent(candle.change)}${rejection}</span>`;
+    }
+
+    function getSortedCoins() {
+      const fields = { price: 'lastPrice', change: 'priceChangePercent', high: 'highPrice', low: 'lowPrice' };
+      const valueFor = coin => {
+        if (state.sortKey === 'asset') return coin.ticker;
+        const data = state.marketData[coin.symbol];
+        if (!data) return null;
+        let value;
+        if (state.sortKey === 'volume') value = getVolumeUsd(coin, data);
+        else if (state.sortKey === 'rsi') value = state.signalsCurrent ? state.rsiData[coin.symbol] : null;
+        else if (state.sortKey === 'position' || state.sortKey === 'amplitude') value = getRangeMetrics(data)[state.sortKey];
+        else value = parseFloat(data[fields[state.sortKey]]);
+        return Number.isFinite(value) ? value : null;
+      };
+
+      return [...COINS_CONFIG].sort((a, b) => {
+        const aValue = valueFor(a);
+        const bValue = valueFor(b);
+        if (aValue === null) return bValue === null ? 0 : 1;
+        if (bValue === null) return -1;
+        const comparison = state.sortKey === 'asset' ? aValue.localeCompare(bValue, 'pt-BR') : aValue - bValue;
+        return state.sortDirection === 'asc' ? comparison : -comparison;
+      });
+    }
+
+    function setSort(key) {
+      if (state.sortKey === key) {
+        state.sortDirection = state.sortDirection === 'asc' ? 'desc' : 'asc';
+      } else {
+        state.sortKey = key;
+        state.sortDirection = key === 'asset' ? 'asc' : 'desc';
+      }
+
+      document.querySelectorAll('[data-sort-header]').forEach(header => {
+        const active = header.dataset.sortHeader === state.sortKey;
+        if (active) header.setAttribute('aria-sort', state.sortDirection === 'asc' ? 'ascending' : 'descending');
+        else header.removeAttribute('aria-sort');
+        header.querySelector('[data-sort-indicator]').textContent = active ? (state.sortDirection === 'asc' ? '↑' : '↓') : '↕';
+      });
+      renderTable();
+    }
+
+    /**
+     * Formata variação percentual com sinal + ou -
+     */
+    function formatPercent(value) {
+      const num = parseFloat(value);
+      if (!Number.isFinite(num)) return '--';
+      const sign = num > 0 ? '+' : '';
+      return sign + num.toLocaleString('pt-BR', {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2
+      }) + '%';
+    }
+
+    /**
+     * Busca dados da API pública da Binance (/api/v3/ticker/24hr)
+     */
+    async function fetchBinanceData(forceCandles = false) {
+      if (state.isFetching) {
+        if (forceCandles) manualRefreshPending = true;
+        return;
+      }
+      state.isFetching = true;
+
+      try {
+        const symbols = JSON.stringify(COINS_CONFIG.map(coin => coin.symbol));
+        const params = new URLSearchParams({ symbols });
+        const data = await fetchJson(`https://api.binance.com/api/v3/ticker/24hr?${params}`);
+        if (!Array.isArray(data)) {
+          throw new Error('Dados de cotação incompletos');
+        }
+        const tickers = new Map(data.map(item => [item?.symbol, item]));
+        if (data.length !== COINS_CONFIG.length || tickers.size !== COINS_CONFIG.length ||
+          COINS_CONFIG.some(coin => !tickers.has(coin.symbol))) {
+          throw new Error('Dados de cotação incompletos');
+        }
+        for (const coin of COINS_CONFIG) {
+          const item = tickers.get(coin.symbol);
+          const numericFields = ['lastPrice', 'highPrice', 'lowPrice', 'priceChangePercent', 'quoteVolume'];
+          if (numericFields.some(field => typeof item[field] !== 'string' || !/^-?\d+(\.\d+)?$/.test(item[field]) ||
+            !Number.isFinite(Number(item[field]))) ||
+            Number(item.lastPrice) <= 0 || Number(item.lowPrice) <= 0 ||
+            Number(item.highPrice) < Number(item.lowPrice) || Number(item.quoteVolume) < 0) {
+            throw new Error(`Cotação inválida para ${coin.symbol}`);
+          }
+        }
+        const candleAge = lastCandleRefresh === null ? null : Date.now() - lastCandleRefresh;
+        if (forceCandles || candleAge === null || candleAge < 0 || candleAge >= CANDLE_REFRESH_INTERVAL_MS) {
+          await refreshCandles();
+          lastCandleRefresh = Date.now();
+        }
+
+        state.marketData = Object.fromEntries(tickers);
+
+        // Oculta banner de erro caso estivesse visível
+        document.getElementById('error-banner').classList.add('hidden');
+
+        // Atualiza a data e o horário da última consulta
+        const now = new Date();
+        const hours = String(now.getHours()).padStart(2, '0');
+        const minutes = String(now.getMinutes()).padStart(2, '0');
+        const seconds = String(now.getSeconds()).padStart(2, '0');
+        const timeStr = `${hours}h${minutes}min${seconds}s`;
+        document.getElementById('last-updated-date').textContent = now.toLocaleDateString('pt-BR');
+        document.getElementById('last-updated').textContent = timeStr;
+
+        state.signalsCurrent = true;
+        renderBtcFilter();
+        renderTable();
+
+      } catch (err) {
+        console.error('Erro ao buscar cotações da Binance:', err);
+        state.signalsCurrent = false;
+        renderBtcFilter();
+        renderTable();
+        const errorBanner = document.getElementById('error-banner');
+        const errorMessage = document.getElementById('error-message');
+        errorBanner.classList.remove('hidden');
+        errorMessage.textContent = `Não foi possível obter os dados da Binance (${err.message}). Use Atualizar para tentar novamente.`;
+      } finally {
+        state.isFetching = false;
+        state.timeRemainingMs = REFRESH_INTERVAL_MS;
+        if (manualRefreshPending) {
+          manualRefreshPending = false;
+          fetchBinanceData(true);
+        } else {
+          scheduleAutoRefresh();
+        }
+      }
+    }
+
+    /**
+     * Renderiza a visualização em tabela
+     */
+    function renderTable() {
+      const tbody = document.getElementById('table-body');
+      const btcFilter = getBtcFilter();
+
+      tbody.innerHTML = getSortedCoins().map(coin => {
+        const data = state.marketData[coin.symbol];
+        if (!data) return `
+          <tr>
+            <td class="py-4 px-3 font-semibold text-white">${coin.ticker} <span class="text-binance-muted font-normal">/${coin.quote}</span></td>
+            <td colspan="9" class="py-4 px-3 text-right text-binance-muted">Aguardando cotação</td>
+          </tr>
+        `;
+
+        const pct = parseFloat(data.priceChangePercent);
+        const pctColor = !Number.isFinite(pct) ? 'text-binance-muted' :
+          pct >= 0 ? 'text-binance-green bg-binance-greenBg' : 'text-binance-red bg-binance-redBg';
+
+        const lastPriceFormatted = formatPrice(data.lastPrice, coin.currencySymbol, coin.decimals);
+        const highFormatted = formatPrice(data.highPrice, coin.currencySymbol, coin.decimals);
+        const lowFormatted = formatPrice(data.lowPrice, coin.currencySymbol, coin.decimals);
+
+        const volumeUsd = getVolumeUsd(coin, data);
+        const volumeFormatted = formatUsdVolume(volumeUsd);
+        const rangeMetrics = getRangeMetrics(data);
+        const rsi = state.signalsCurrent ? state.rsiData[coin.symbol] : null;
+        const rsiFormatted = Number.isFinite(rsi)
+          ? rsi.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+          : '--';
+        const [signalText, signalClass] = getTradeSignal(coin, data, btcFilter);
+        const candles = state.signalsCurrent ? state.candleData[coin.symbol] : null;
+
+        return `
+          <tr class="${signalClass || 'hover:bg-binance-cardHover'}" title="${signalText}">
+            <td class="py-4 px-3">
+              <div>
+                <div class="font-bold text-white flex items-center gap-1.5">
+                  <span>${coin.ticker}</span>
+                  <span class="text-[11px] font-normal text-binance-muted">/${coin.quote}</span>
+                </div>
+                <div class="text-xs text-binance-muted">${coin.name}</div>
+                <span class="sr-only">${signalText}</span>
+              </div>
+            </td>
+            <td class="py-4 px-3 text-right font-mono font-bold text-white">
+              ${lastPriceFormatted}
+              ${coin.isUsdtBrl ? '<div class="text-[10px] font-sans font-normal text-binance-muted">≈ $1.00 USD</div>' : ''}
+            </td>
+            <td class="py-4 px-3 text-right">
+              <span class="inline-block px-2.5 py-1 rounded-md font-mono text-xs font-semibold ${pctColor}">
+                ${formatPercent(pct)}
+              </span>
+            </td>
+            <td class="py-4 px-3 text-right font-mono text-binance-text">${highFormatted}</td>
+            <td class="py-4 px-3 text-right font-mono text-binance-text">${lowFormatted}</td>
+            <td class="py-4 px-3 text-right font-mono text-binance-text">${formatRangePercent(rangeMetrics.position)}</td>
+            <td class="py-4 px-3 text-right font-mono text-binance-text">${formatRangePercent(rangeMetrics.amplitude)}</td>
+            <td class="py-4 px-3 text-right font-mono text-binance-text">${rsiFormatted}</td>
+            <td class="py-4 px-3 text-right font-mono font-semibold text-white">${volumeFormatted}</td>
+            <td class="py-4 px-3 text-right font-mono text-xs whitespace-nowrap">
+              <div><span class="text-binance-muted">15m</span> ${formatCandle(candles?.['15m']?.current)} / ${formatCandle(candles?.['15m']?.previous)}</div>
+              <div><span class="text-binance-muted">1h&nbsp;</span> ${formatCandle(candles?.['1h']?.current)} / ${formatCandle(candles?.['1h']?.previous)}</div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    /**
+     * Pausa ou retoma o ciclo automático de 10 segundos
+     */
+    function toggleAutoRefresh() {
+      state.isAutoRefresh = !state.isAutoRefresh;
+      const pauseIcon = document.getElementById('pause-icon');
+      const playIcon = document.getElementById('play-icon');
+      const toggleText = document.getElementById('toggle-auto-text');
+
+      if (state.isAutoRefresh) {
+        pauseIcon.classList.remove('hidden');
+        playIcon.classList.add('hidden');
+        toggleText.textContent = 'Pausar';
+        scheduleAutoRefresh();
+      } else {
+        if (timerId !== null) {
+          clearTimeout(timerId);
+          timerId = null;
+          state.timeRemainingMs = Math.max(0, refreshDeadline - performance.now());
+          refreshDeadline = null;
+        }
+        pauseIcon.classList.add('hidden');
+        playIcon.classList.remove('hidden');
+        toggleText.textContent = 'Retomar';
+      }
+    }
+
+    /**
+     * Força atualização manual imediata e reinicia o contador
+     */
+    function manualRefresh() {
+      if (timerId !== null) {
+        clearTimeout(timerId);
+        timerId = null;
+        refreshDeadline = null;
+      }
+      state.timeRemainingMs = REFRESH_INTERVAL_MS;
+      fetchBinanceData(true);
+    }
+
+    function scheduleAutoRefresh() {
+      if (!state.isAutoRefresh || state.isFetching || timerId !== null) return;
+      refreshDeadline = performance.now() + state.timeRemainingMs;
+      timerId = setTimeout(() => {
+        timerId = null;
+        refreshDeadline = null;
+        fetchBinanceData();
+      }, state.timeRemainingMs);
+    }
+
+    // Inicialização ao carregar a página
+    window.addEventListener('DOMContentLoaded', () => {
+      renderBtcFilter();
+      renderTable();
+      fetchBinanceData();
+    });
+  </script>
+</body>
+
+</html>
