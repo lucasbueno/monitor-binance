@@ -1,10 +1,22 @@
 # Monitor Binance Spot
 
-Painel para desktop que acompanha cotações e indicadores de pares da Binance em uma tabela ordenável. O código da página está em [monitor-cotacoes-binance.html](./monitor-cotacoes-binance.html).
+Painel responsivo que acompanha cotações e indicadores de pares da Binance em uma tabela ordenável. Também pode ser instalado como PWA em dispositivos Android.
 
 ## Como usar
 
-Abra o arquivo HTML diretamente em um navegador de desktop com JavaScript e acesso à internet. Não é necessário instalar dependências nem configurar uma chave de API. A página consulta a Binance e carrega o Tailwind CSS e as fontes do Google pela internet.
+Não é necessário instalar dependências nem configurar uma chave de API. A página consulta a Binance e carrega o Tailwind CSS e as fontes do Google pela internet.
+
+Para executar localmente, sirva esta pasta por HTTP em vez de abrir o HTML diretamente:
+
+```sh
+python3 -m http.server 8000
+```
+
+Então abra `http://localhost:8000` no navegador.
+
+### Instalar no Android
+
+Publique esta pasta em um endereço HTTPS. No Android, abra o endereço no Chrome e escolha **Instalar app** quando o botão aparecer, ou use o menu do navegador e toque em **Instalar app** / **Adicionar à tela inicial**. O manifesto e o service worker permitem abrir a interface instalada e armazenar o shell e os recursos estáticos em cache. Cotações e indicadores continuam dependendo de conexão com a internet; as respostas da Binance não são armazenadas em cache.
 
 - A tabela inicia ordenada pelo volume de 24 horas, em ordem decrescente. Clique nos cabeçalhos para alterar a ordenação. **Atratividade** começa pela ordem verde forte, azul, amarelo, vermelho e sem classificação; outro clique inverte essa ordem. Em caso de empate, prioriza a menor posição no range de 24h; posições indisponíveis ficam por último no empate e pares sem cotação ficam no final.
 - As cotações são consultadas 10 segundos após o término da consulta anterior. As velas e o RSI são reutilizados até o primeiro ciclo após 30 segundos. Use **Pausar** / **Retomar** para controlar as consultas ou **Atualizar** para forçar cotações, velas e RSI, inclusive quando estiver pausada. Se uma consulta estiver em andamento, a atualização manual ocorre em seguida.

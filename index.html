@@ -5,7 +5,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Monitor Cripto Binance — Tempo Real</title>
+  <meta name="description" content="Acompanhe cotações e indicadores do mercado cripto em tempo real." />
+  <meta name="theme-color" content="#0B0E11" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <link rel="manifest" href="./manifest.webmanifest" />
   <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <!-- Tailwind CSS via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -367,6 +374,11 @@
               <span>Atualizar</span>
             </button>
 
+            <button id="pwa-install-btn" type="button" onclick="installPwa()"
+              class="hidden px-3 py-1.5 rounded-lg bg-binance-bg hover:bg-binance-cardHover border border-binance-border text-xs font-medium text-binance-text transition-colors">
+              Instalar app
+            </button>
+
           </div>
         </div>
 
@@ -583,6 +595,32 @@
     let lastCandleRefresh = null;
     let manualRefreshPending = false;
     let lastSignals = null;
+    let deferredInstallPrompt = null;
+
+    window.addEventListener('beforeinstallprompt', event => {
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      document.getElementById('pwa-install-btn').classList.remove('hidden');
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      document.getElementById('pwa-install-btn').classList.add('hidden');
+    });
+
+    async function installPwa() {
+      if (!deferredInstallPrompt) return;
+      const installButton = document.getElementById('pwa-install-btn');
+      try {
+        await deferredInstallPrompt.prompt();
+        await deferredInstallPrompt.userChoice;
+      } catch (error) {
+        console.error('Não foi possível iniciar a instalação do PWA:', error);
+      } finally {
+        deferredInstallPrompt = null;
+        installButton.classList.add('hidden');
+      }
+    }
 
     function updateNotificationButton() {
       const button = document.getElementById('notification-btn');
@@ -1160,6 +1198,11 @@
       renderBtcFilter();
       renderTable();
       fetchBinanceData();
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./service-worker.js')
+          .catch(error => console.error('Não foi possível registrar o service worker:', error));
+      }
     });
   </script>
 </body>
