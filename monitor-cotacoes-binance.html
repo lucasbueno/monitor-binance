@@ -626,8 +626,12 @@
       const rsi = state.rsiData.BTCUSDT;
       const candle = state.candleData.BTCUSDT?.['1h']?.current;
 
-      if ((Number.isFinite(position) && position >= 85) || (Number.isFinite(rsi) && rsi >= 70) ||
-        (Number.isFinite(position) && position <= 8 && candle && candle.close < candle.open)) return 'red';
+      if ((Number.isFinite(position) && position >= 85) || (Number.isFinite(rsi) && rsi >= 70)) {
+        return 'red-overbought';
+      }
+      if (Number.isFinite(position) && position <= 8 && candle && candle.close < candle.open) {
+        return 'red-bearish';
+      }
       if (!Number.isFinite(position) || !Number.isFinite(rsi) || !candle) return 'unavailable';
       if (candle.close > candle.open && position > 15 && rsi >= 35 && rsi <= 68) return 'green';
       if (position >= 8 && position <= 80 && rsi >= 30) return 'yellow';
@@ -639,7 +643,8 @@
       const labels = {
         green: ['Favorável', 'text-binance-green'],
         yellow: ['Cauteloso', 'text-binance-yellow'],
-        red: ['Desfavorável / Pressão Vendedora', 'text-binance-red'],
+        'red-overbought': ['Desfavorável / Esticado no Topo', 'text-binance-red'],
+        'red-bearish': ['Desfavorável / Pressão Vendedora', 'text-binance-red'],
         unavailable: ['Indefinido / Aguardar', 'text-binance-muted']
       };
       const statusEl = document.getElementById('btc-filter-status');
@@ -654,13 +659,13 @@
       const rsi = state.rsiData[coin.symbol];
       const candles = state.candleData[coin.symbol];
       const hourlyChange = candles?.['1h']?.current?.change;
-      if (btcFilter === 'red' || btcFilter === 'unavailable' ||
+      if ((Number.isFinite(position) && position >= 75) || (Number.isFinite(rsi) && rsi >= 70)) {
+        return ['Esticado / Evitar', 'signal-avoid'];
+      }
+      if (btcFilter === 'red-overbought' || btcFilter === 'red-bearish' || btcFilter === 'unavailable' ||
         (Number.isFinite(rsi) && rsi < 30) ||
         (Number.isFinite(hourlyChange) && hourlyChange <= -1.5)) {
-        return ['Aguardar', 'signal-wait'];
-      }
-      if ((Number.isFinite(position) && position >= 75) || (Number.isFinite(rsi) && rsi >= 70)) {
-        return ['Evitar', 'signal-avoid'];
+        return ['Aguardar Confirmação', 'signal-wait'];
       }
       if (!Number.isFinite(position) || !Number.isFinite(rsi) || !candles?.['15m'] || !candles?.['1h']) {
         return ['Dados insuficientes', ''];
