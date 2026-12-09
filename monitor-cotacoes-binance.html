@@ -148,6 +148,11 @@
               <span id="last-updated">--h--min--s</span>
             </div>
 
+            <button id="notification-btn" type="button" onclick="enableNotifications()"
+              class="px-3 py-1.5 rounded-lg bg-binance-bg hover:bg-binance-cardHover border border-binance-border text-xs font-medium text-binance-text transition-colors">
+              Ativar alertas
+            </button>
+
             <!-- Botão Pausar / Retomar Auto-Refresh -->
             <button id="toggle-auto-btn" onclick="toggleAutoRefresh()"
               class="px-3 py-1.5 rounded-lg bg-binance-bg hover:bg-binance-cardHover border border-binance-border text-xs font-medium text-binance-text transition-colors flex items-center gap-1.5">
@@ -385,6 +390,52 @@
     let refreshDeadline = null;
     let lastCandleRefresh = null;
     let manualRefreshPending = false;
+    let lastSignals = null;
+
+    function updateNotificationButton() {
+      const button = document.getElementById('notification-btn');
+      if (!('Notification' in window)) {
+        button.textContent = 'Alertas indisponíveis';
+        button.disabled = true;
+        button.title = 'Este navegador não oferece suporte a notificações';
+      } else if (Notification.permission === 'granted') {
+        button.textContent = 'Alertas ativos';
+        button.disabled = true;
+      } else if (Notification.permission === 'denied') {
+        button.textContent = 'Alertas bloqueados';
+        button.disabled = true;
+        button.title = 'Permita notificações nas configurações do navegador';
+      }
+    }
+
+    async function enableNotifications() {
+      if (!('Notification' in window)) {
+        updateNotificationButton();
+        return;
+      }
+      if (Notification.permission === 'default') await Notification.requestPermission();
+      updateNotificationButton();
+    }
+
+    function notifyNewStrongSignals() {
+      const btcFilter = getBtcFilter();
+      const currentSignals = Object.fromEntries(COINS_CONFIG.map(coin => [
+        coin.symbol,
+        getTradeSignal(coin, state.marketData[coin.symbol], btcFilter)[1]
+      ]));
+
+      if (lastSignals !== null && 'Notification' in window && Notification.permission === 'granted') {
+        for (const coin of COINS_CONFIG) {
+          if (currentSignals[coin.symbol] === 'signal-strong' && lastSignals[coin.symbol] !== 'signal-strong') {
+            new Notification(`${coin.ticker} ficou verde forte`, {
+              body: `${coin.name} (${coin.symbol}) atingiu o sinal favorável.`,
+              tag: `strong-signal-${coin.symbol}`
+            });
+          }
+        }
+      }
+      lastSignals = currentSignals;
+    }
 
     /**
      * Formata valores monetários com casas decimais adequadas
@@ -760,6 +811,7 @@
         document.getElementById('last-updated').textContent = timeStr;
 
         state.signalsCurrent = true;
+        notifyNewStrongSignals();
         renderBtcFilter();
         renderTable();
 
@@ -907,6 +959,7 @@
 
     // Inicialização ao carregar a página
     window.addEventListener('DOMContentLoaded', () => {
+      updateNotificationButton();
       renderBtcFilter();
       renderTable();
       fetchBinanceData();
