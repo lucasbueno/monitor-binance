@@ -435,9 +435,9 @@
                   <button type="button" onclick="setSort('asset')" class="hover:text-white whitespace-nowrap">Ativo /
                     Par <span aria-hidden="true" data-sort-indicator="asset">↕</span></button>
                 </th>
-                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="attractiveness">
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="attractiveness" aria-sort="descending">
                   <button type="button" onclick="setSort('attractiveness')" class="hover:text-white whitespace-nowrap">
-                    Atratividade <span aria-hidden="true" data-sort-indicator="attractiveness">↕</span>
+                    Atratividade <span aria-hidden="true" data-sort-indicator="attractiveness">↓</span>
                   </button>
                 </th>
                 <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="price"><button type="button"
@@ -461,10 +461,10 @@
                 <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="rsi"><button type="button"
                     onclick="setSort('rsi')" class="hover:text-white whitespace-nowrap">RSI (1h) <span
                       aria-hidden="true" data-sort-indicator="rsi">↕</span></button></th>
-                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="volume" aria-sort="descending"><button
+                <th scope="col" class="py-3.5 px-3 text-right" data-sort-header="volume"><button
                     type="button" onclick="setSort('volume')" class="hover:text-white whitespace-nowrap">Volume 24h
                     (USD)
-                    <span aria-hidden="true" data-sort-indicator="volume">↓</span></button></th>
+                    <span aria-hidden="true" data-sort-indicator="volume">↕</span></button></th>
                 <th scope="col" class="py-3.5 px-3 text-right whitespace-nowrap">Vela 15m / 1h</th>
               </tr>
             </thead>
@@ -590,7 +590,7 @@
       isAutoRefresh: true,
       isFetching: false,
       timeRemainingMs: REFRESH_INTERVAL_MS,
-      sortKey: 'volume',
+      sortKey: 'attractiveness',
       sortDirection: 'desc'
     };
 
