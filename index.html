@@ -414,6 +414,10 @@
         class="hidden mb-6 p-4 rounded-xl bg-binance-redBg border border-binance-red/40 text-sm text-binance-text">
       </div>
 
+      <div id="notification-error-banner" role="alert"
+        class="hidden mb-6 p-4 rounded-xl bg-binance-redBg border border-binance-red/40 text-sm text-binance-text">
+      </div>
+
       <section id="btc-filter" aria-label="Filtro BTC" aria-live="polite"
         class="mb-4 px-4 py-3 rounded-xl bg-binance-card border border-binance-border text-sm">
         <span class="font-semibold text-white">Filtro BTC:</span>
@@ -596,6 +600,7 @@
     let manualRefreshPending = false;
     let lastSignals = null;
     let deferredInstallPrompt = null;
+    let serviceWorkerRegistration = null;
 
     window.addEventListener('beforeinstallprompt', event => {
       event.preventDefault();
@@ -643,8 +648,58 @@
         updateNotificationButton();
         return;
       }
-      if (Notification.permission === 'default') await Notification.requestPermission();
-      updateNotificationButton();
+      try {
+        if (Notification.permission === 'default') await Notification.requestPermission();
+        updateNotificationButton();
+        if (Notification.permission === 'granted' && 'serviceWorker' in navigator) {
+          await registerServiceWorker();
+        }
+      } catch (error) {
+        reportNotificationError(error);
+      }
+    }
+
+    function reportNotificationError(error) {
+      console.error('Não foi possível exibir notificações:', error);
+      const banner = document.getElementById('notification-error-banner');
+      banner.textContent = 'Não foi possível exibir notificações. Verifique as permissões do navegador e do Android e recarregue o aplicativo.';
+      banner.classList.remove('hidden');
+    }
+
+    function registerServiceWorker() {
+      if (!serviceWorkerRegistration) {
+        serviceWorkerRegistration = navigator.serviceWorker.register('./service-worker.js').catch(error => {
+          serviceWorkerRegistration = null;
+          throw error;
+        });
+      }
+      return serviceWorkerRegistration;
+    }
+
+    async function showSignalNotification(coin) {
+      const title = `${coin.ticker} ficou verde forte`;
+      const options = {
+        body: `${coin.name} (${coin.symbol}) atingiu o sinal favorável.`,
+        tag: `strong-signal-${coin.symbol}`
+      };
+
+      if ('serviceWorker' in navigator) {
+        await registerServiceWorker();
+        let timeoutId;
+        try {
+          const registration = await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise((resolve, reject) => {
+              timeoutId = setTimeout(() => reject(new Error('Service worker não ficou pronto')), 10000);
+            })
+          ]);
+          await registration.showNotification(title, options);
+        } finally {
+          clearTimeout(timeoutId);
+        }
+      } else {
+        new Notification(title, options);
+      }
     }
 
     function notifyNewStrongSignals() {
@@ -654,17 +709,15 @@
         getTradeSignal(coin, state.marketData[coin.symbol], btcFilter)[1]
       ]));
 
-      if (lastSignals !== null && 'Notification' in window && Notification.permission === 'granted') {
+      const previousSignals = lastSignals;
+      lastSignals = currentSignals;
+      if (previousSignals !== null && 'Notification' in window && Notification.permission === 'granted') {
         for (const coin of COINS_CONFIG) {
-          if (currentSignals[coin.symbol] === 'signal-strong' && lastSignals[coin.symbol] !== 'signal-strong') {
-            new Notification(`${coin.ticker} ficou verde forte`, {
-              body: `${coin.name} (${coin.symbol}) atingiu o sinal favorável.`,
-              tag: `strong-signal-${coin.symbol}`
-            });
+          if (currentSignals[coin.symbol] === 'signal-strong' && previousSignals[coin.symbol] !== 'signal-strong') {
+            showSignalNotification(coin).catch(reportNotificationError);
           }
         }
       }
-      lastSignals = currentSignals;
     }
 
     /**
@@ -1200,8 +1253,10 @@
       fetchBinanceData();
 
       if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('./service-worker.js')
-          .catch(error => console.error('Não foi possível registrar o service worker:', error));
+        registerServiceWorker().catch(error => {
+          if ('Notification' in window && Notification.permission === 'granted') reportNotificationError(error);
+          else console.error('Não foi possível registrar o service worker:', error);
+        });
       }
     });
   </script>
